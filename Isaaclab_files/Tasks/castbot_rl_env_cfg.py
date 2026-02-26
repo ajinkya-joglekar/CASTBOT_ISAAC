@@ -15,11 +15,17 @@ from isaaclab.envs import DirectRLEnv, DirectRLEnvCfg
 from isaaclab.scene import InteractiveSceneCfg
 from isaaclab.sim import SimulationCfg
 from isaaclab.sim.spawners.from_files import GroundPlaneCfg, spawn_ground_plane
+from isaaclab.sensors import ContactSensorCfg
 from isaaclab.utils import configclass
 
 # Robot asset config (your CASTBOT_CFG now uses spawn.prim_path="/World/CASTBot").
 # Adjust this import path to your project structure.
 from isaaclab_assets.robots.castbot import CASTBOT_CFG
+# Import rough terrain config
+from isaaclab.terrains import TerrainImporterCfg
+from isaaclab.terrains.config.rough import ROUGH_TERRAINS_CFG  # isort: skip
+
+
 
 # Waypoint markers (two types: marker0 = current target/red, marker1 = future/green)
 from .waypoint import WAYPOINT_CFG
@@ -54,22 +60,49 @@ class CastbotRlEnvCfg(DirectRLEnvCfg):
 
     @configclass is similar wrapper over @dataclass so we pass this later to the CastbotEnv
     """
+    print("*********Invoking RL CONFIG BASE for castbot")
     # Actions: [v_left, v_right] in rad/s
-    decimation = 4
-    episode_length_s = 20.0
+    decimation = 8
+    episode_length_s = 25.0
     action_space = 2
     observation_space = 8
     state_space = 0
 
     # Physics/render
-    sim: SimulationCfg = SimulationCfg(dt=1 / 60.0, render_interval=decimation)
-
+    sim: SimulationCfg = SimulationCfg(dt=1 / 60.0, render_interval=decimation,
+    physics_material=sim_utils.RigidBodyMaterialCfg(
+            friction_combine_mode="multiply",
+            restitution_combine_mode="multiply",
+            static_friction=1.0,
+            dynamic_friction=1.0,
+            restitution=0.0,
+            ),
+    )
     # Robot per-env placement
     robot_cfg: ArticulationCfg = CASTBOT_CFG.replace(prim_path="/World/envs/env_.*/Robot")
-
+    contact_sensor: ContactSensorCfg = ContactSensorCfg(
+        prim_path="/World/envs/env_.*/Robot/.*", history_length=3, update_period=0.005, track_air_time=True
+    )
+    
     # Scene replication
     env_spacing = 10.0
     scene: InteractiveSceneCfg = InteractiveSceneCfg(num_envs=10, env_spacing=env_spacing, replicate_physics=True)
+    
+    terrain = TerrainImporterCfg(
+        prim_path="/World/ground",
+        terrain_type="plane",
+        num_envs=scene.num_envs, # OK because scene is defined above
+        env_spacing=env_spacing,
+        collision_group=-1,
+        physics_material=sim_utils.RigidBodyMaterialCfg(
+            friction_combine_mode="multiply",
+            restitution_combine_mode="multiply",
+            static_friction=1.0,
+            dynamic_friction=1.0,
+            restitution=0.0,
+        ),
+        debug_vis=False,
+    )
 
     # Waypoint
     waypoint_cfg = WAYPOINT_CFG
@@ -78,5 +111,49 @@ class CastbotRlEnvCfg(DirectRLEnvCfg):
     left_wheel_names = ["FL_Wheel", "BL_Wheel"]
     right_wheel_names = ["FR_Wheel", "BR_Wheel"]
     center_joint_names = ["Front_Center", "Back_Center"]
+
+    ''' We can also add other config parameters here like, max wheel rate, clamp on velocity or height of base etc.'''
+
+
+
+@configclass #Decorator over the dataclass
+class CastbotRlEnvCfgRough(CastbotRlEnvCfg):
+    """Config for skid-steer CASTBot path-following with rough terrain
+    """
+    print('USING RL ENV CONFIG ROUGH')
+    # Terrain description
+    terrain = TerrainImporterCfg(
+        prim_path="/World/ground",
+        terrain_type="generator",
+        terrain_generator=ROUGH_TERRAINS_CFG,
+        max_init_terrain_level=2,
+        collision_group=-1,
+        physics_material=sim_utils.RigidBodyMaterialCfg(
+            friction_combine_mode="multiply",
+            restitution_combine_mode="multiply",
+            static_friction=1.0,
+            dynamic_friction=1.0,
+        ),
+        visual_material=sim_utils.MdlFileCfg(
+            mdl_path="{NVIDIA_NUCLEUS_DIR}/Materials/Base/Architecture/Shingles_01.mdl",
+            project_uvw=True,
+        ),
+        debug_vis=False,
+    )
+
+    # Robot per-env placement
+    # robot_cfg: ArticulationCfg = CASTBOT_CFG.replace(prim_path="/World/envs/env_.*/Robot")
+
+    # Scene replication
+    # env_spacing = 10.0
+    # scene: InteractiveSceneCfg = InteractiveSceneCfg(num_envs=10, env_spacing=env_spacing, replicate_physics=True)
+
+    # # Waypoint
+    # waypoint_cfg = WAYPOINT_CFG
+
+    # # Wheel DOF names (must match articulation DOF names)
+    # left_wheel_names = ["FL_Wheel", "BL_Wheel"]
+    # right_wheel_names = ["FR_Wheel", "BR_Wheel"]
+    # center_joint_names = ["Front_Center", "Back_Center"]
 
     ''' We can also add other config parameters here like, max wheel rate, clamp on velocity or height of base etc.'''
