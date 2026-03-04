@@ -23,7 +23,7 @@ from isaaclab.scene import InteractiveSceneCfg
 from isaaclab.sim import SimulationCfg
 from isaaclab.sim.spawners.from_files import GroundPlaneCfg, spawn_ground_plane
 from isaaclab.utils import configclass
-from .castbot_rl_env_cfg import CastbotRlEnvCfg, CastbotRlEnvCfgRough #CastbotRlEnvCfg,CastbotRlEnvCfgRough  # your cfg from castbot_rl_env_cfg.py
+from .castbot_rl_env_cfg import CastbotRlEnvCfg, CastbotRlEnvCfgRough, CastbotRlEnvCfgUneven #CastbotRlEnvCfg,CastbotRlEnvCfgRough  # your cfg from castbot_rl_env_cfg.py
 from math import pi
 
 # Robot asset config (your CASTBOT_CFG now uses spawn.prim_path="/World/CASTBot").
@@ -47,9 +47,9 @@ import inspect
 
 class CastbotRlEnv(DirectRLEnv):
     """Skid-steer Direct RL environment for CASTBot with waypoint tracking."""
-    cfg: CastbotRlEnvCfg | CastbotRlEnvCfgRough # WORK IN PROGRESS || Trouble with just invoking castbotrlenvcfg
+    cfg: CastbotRlEnvCfg | CastbotRlEnvCfgRough | CastbotRlEnvCfgUneven # WORK IN PROGRESS || Trouble with just invoking castbotrlenvcfg
 
-    def __init__(self, cfg: CastbotRlEnvCfg | CastbotRlEnvCfgRough, render_mode: str | None = None, **kwargs):
+    def __init__(self, cfg: CastbotRlEnvCfg | CastbotRlEnvCfgRough | CastbotRlEnvCfgUneven, render_mode: str | None = None, **kwargs):
         '''
         As we invoke the DirectRLEnv, it is our superclass for simulating parallel envs where following methods are overridden
         through dynamic dispatching.

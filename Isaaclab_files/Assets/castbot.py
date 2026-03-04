@@ -57,8 +57,8 @@ CASTBOT_CFG = ArticulationCfg(
 
     # Initial pose/state
     init_state=ArticulationCfg.InitialStateCfg(
-        pos=(0.0, 0.0, 0.01),
-        rot=(1.0, 0.0, 0.0, 0.0),
+        pos=(0.0, 0.0, 0.35),
+        # rot=(1.0, 0.0, 0.0, 0.0),
         joint_pos={
             "FL_Wheel": 0.0,
             "FR_Wheel": 0.0,
@@ -79,14 +79,44 @@ CASTBOT_CFG = ArticulationCfg(
 
     # Actuators: DC motors commanded by angular rate (velocity),
     # producing torque/effort to track the commanded speed.
+
+    # Adding new parameters based on the following logic for Pololu 25D 12V MP gearmotor with 34:1 gearbox and an added 4:1 or 8:1 stage.
+    #     Assumptions (approximate, based on typical Pololu 25D 12V MP 34:1 data):
+
+    #     Output (34:1) free speed ≈ 380 rpm → 39.79 rad/s
+    #     Output (34:1) stall torque ≈ 0.90 N·m
+    #     Stall current ≈ 5 A → R ≈ 12 V / 5 A = 2.4 Ω
+    #     Motor electrical damping b_mot ≈ (Kt·Kv)/R ≈ 1/R ≈ 0.4167 N·m·s/rad (SI units)
+    #     Extra stage efficiencies: 4:1 ≈ 0.90, 8:1 ≈ 0.85
+    #     Effort limit set to 80 percent of total estimated stall torque
+    #     Stiffness kept at 0 for velocity-style control
+    #     Damping set to reflected electrical damping at the wheel: b_out ≈ b_mot × (total ratio)^2 × (extra-stage efficiency)
+    #     Computed limits:
+
+    #     With 4:1 after 34:1 (total ratio 136:1):
+    #     velocity_limit ≈ 39.79/4 = 9.95 rad/s
+    #     effort_limit ≈ 0.8 × (0.90 N·m × 4 × 0.90) = 2.59 N·m
+    #     damping ≈ 0.4167 × (136^2) × 0.90 ≈ 6.94e3 N·m·s/rad → use 7000
+    #     With 8:1 after 34:1 (total ratio 272:1):
+    #     velocity_limit ≈ 39.79/8 = 4.97 rad/s
+    #     effort_limit ≈ 0.8 × (0.90 N·m × 8 × 0.85) = 4.90 N·m
+    #     damping ≈ 0.4167 × (272^2) × 0.85 ≈ 2.62e4 N·m·s/rad → use 26200 
+
     actuators={
         "drive": ImplicitActuatorCfg(
             joint_names_expr=["FL_Wheel", "BL_Wheel", "FR_Wheel", "BR_Wheel"],
-            effort_limit=40000.0,
-            velocity_limit=10.0,
-            stiffness=1000.0,
-            damping=DAMPING,
+            effort_limit=2.60,
+            velocity_limit=9.95,
+            stiffness=0.0,
+            damping=7000.0,
         ),
+        # "center":ImplicitActuatorCfg(
+        #     joint_names_expr=["Front_Center", "Back_Center"],
+        #     effort_limit=40000.0,
+        #     velocity_limit=2.0,
+        #     stiffness=1000.0,
+        #     damping=100000.0,
+        # ),
         },
         # "right_wheels": ImplicitActuatorCfg(
         #     joint_names_expr=RIGHT_WHEELS,
